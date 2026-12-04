@@ -86,6 +86,9 @@ class ProductImageUploadTest extends TestCase
 
     public function test_can_create_update_and_clear_product_image_path(): void
     {
+        $disk = config('filesystems.default', 's3');
+        Storage::fake($disk);
+
         $createRes = $this->postJson('/api/products', [
             'noun' => 'PAPER',
             'type' => 'BOND',
