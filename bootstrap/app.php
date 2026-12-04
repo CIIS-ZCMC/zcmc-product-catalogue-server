@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Middleware\AuthenticateApiClient;
 use App\Http\Middleware\EnsureUserIsAdmin;
 use App\Http\Middleware\QueryTokenAuthentication;
 use Illuminate\Auth\AuthenticationException;
@@ -19,6 +20,7 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->redirectGuestsTo(fn () => response()->json(['message' => 'Unauthenticated.'], 401));
         $middleware->alias([
             'admin' => EnsureUserIsAdmin::class,
+            'api.client' => AuthenticateApiClient::class,
         ]);
         $middleware->api(prepend: [
             QueryTokenAuthentication::class,

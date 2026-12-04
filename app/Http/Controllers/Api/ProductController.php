@@ -294,6 +294,38 @@ class ProductController extends Controller
     }
 
     /**
+     * Upload a product photograph (JPG, PNG, WebP, or GIF, up to 10 MB).
+     */
+    public function uploadImage(Request $request): JsonResponse
+    {
+        $request->validate([
+            'file' => 'required|image|mimes:jpeg,jpg,png,webp,gif|max:10240',
+        ]);
+
+        $file = $request->file('file');
+        $originalName = $file->getClientOriginalName();
+        $disk = config('filesystems.default', 's3');
+        $path = $file->store('product_images', $disk);
+
+        ActivityLog::record(
+            'IMAGE_UPLOADED',
+            "Uploaded product photo: {$originalName}",
+            'Product',
+            null,
+            $originalName,
+            null,
+            ['original_filename' => $originalName, 'file_path' => $path]
+        );
+
+        return response()->json([
+            'message' => 'Product photo uploaded successfully.',
+            'file_path' => $path,
+            'file_url' => Storage::disk($disk)->url($path),
+            'original_filename' => $originalName,
+        ]);
+    }
+
+    /**
      * Retrieve unit price change history for a product.
      */
     public function priceHistory(int $id): JsonResponse

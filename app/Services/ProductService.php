@@ -148,6 +148,7 @@ class ProductService
                 'erp_item_code', 'item_description', 'noun', 'type', 'material_composition',
                 'key_attributes', 'size', 'uom', 'bizbox_item_code', 'philgeps_code', 'stock_card_number',
                 'unspsc_code', 'category_key', 'internal_category_id', 'other_specs',
+                'tech_specs_pdf_path', 'image_path',
             ])
         );
 
@@ -163,7 +164,7 @@ class ProductService
         $oldValues = $product->only([
             'erp_item_code', 'item_description', 'noun', 'type', 'material_composition',
             'key_attributes', 'size', 'uom', 'bizbox_item_code', 'philgeps_code', 'stock_card_number',
-            'unspsc_code', 'category_key', 'internal_category_id', 'other_specs', 'tech_specs_pdf_path',
+            'unspsc_code', 'category_key', 'internal_category_id', 'other_specs', 'tech_specs_pdf_path', 'image_path',
         ]);
 
         // Build standard item description from structured attributes if provided
@@ -234,7 +235,7 @@ class ProductService
         $newValues = $fresh->only([
             'erp_item_code', 'item_description', 'noun', 'type', 'material_composition',
             'key_attributes', 'size', 'uom', 'bizbox_item_code', 'philgeps_code', 'stock_card_number',
-            'unspsc_code', 'category_key', 'internal_category_id', 'other_specs', 'tech_specs_pdf_path',
+            'unspsc_code', 'category_key', 'internal_category_id', 'other_specs', 'tech_specs_pdf_path', 'image_path',
         ]);
 
         // Diff old and new values to capture only changed fields

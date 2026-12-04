@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Api\ActivityLogController;
+use App\Http\Controllers\Api\ApiClientController;
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\CategoryController;
 use App\Http\Controllers\Api\DashboardController;
@@ -9,6 +10,9 @@ use App\Http\Controllers\Api\ItemUnitController;
 use App\Http\Controllers\Api\ProductController;
 use App\Http\Controllers\Api\SettingController;
 use App\Http\Controllers\Api\UserController;
+use App\Http\Controllers\Api\V1\ExternalCatalogueController;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Route;
 
 // Public Authentication Endpoints
 // Public registration is disabled: accounts are created by administrators via POST /users
@@ -62,6 +66,7 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('/products/validate-naming', [ProductController::class, 'validateNaming']);
     Route::post('/products/import', [ProductController::class, 'import']);
     Route::post('/products/upload-specs-pdf', [ProductController::class, 'uploadSpecsPdf']);
+    Route::post('/products/upload-image', [ProductController::class, 'uploadImage']);
     Route::get('/products/{id}/price-history', [ProductController::class, 'priceHistory']);
     Route::get('/products/{id}', [ProductController::class, 'show']);
     Route::post('/products', [ProductController::class, 'store']);
@@ -80,7 +85,33 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('/settings', [SettingController::class, 'index']);
     Route::middleware('admin')->put('/settings', [SettingController::class, 'update']);
 
+    // External System API Key Management (administrators only)
+    Route::middleware('admin')->group(function () {
+        Route::get('/api-clients', [ApiClientController::class, 'index']);
+        Route::post('/api-clients', [ApiClientController::class, 'store']);
+        Route::put('/api-clients/{id}', [ApiClientController::class, 'update']);
+        Route::post('/api-clients/{id}/rotate', [ApiClientController::class, 'rotate']);
+        Route::delete('/api-clients/{id}', [ApiClientController::class, 'destroy']);
+    });
+
     // Activity / Audit Logs
     Route::get('/activity-logs', [ActivityLogController::class, 'index']);
     Route::get('/products/{id}/activity-logs', [ActivityLogController::class, 'productLogs']);
+});
+
+// External System Integration REST API (v1)
+Route::prefix('v1')->group(function () {
+    Route::get('/health', [ExternalCatalogueController::class, 'health']);
+    Route::get('/openapi.json', [ExternalCatalogueController::class, 'openapi']);
+
+    Route::middleware('api.client')->group(function () {
+        Route::get('/products', [ExternalCatalogueController::class, 'products']);
+        Route::get('/products/lookup', [ExternalCatalogueController::class, 'lookupProduct']);
+        Route::get('/products/{id}/price-history', [ExternalCatalogueController::class, 'priceHistory'])->whereNumber('id');
+        Route::get('/products/{id}', [ExternalCatalogueController::class, 'showProduct'])->whereNumber('id');
+        Route::get('/internal-categories', [ExternalCatalogueController::class, 'internalCategories']);
+        Route::get('/categories', [ExternalCatalogueController::class, 'categories']);
+        Route::get('/categories/{key}', [ExternalCatalogueController::class, 'showCategory'])->whereNumber('key');
+        Route::get('/item-units', [ExternalCatalogueController::class, 'itemUnits']);
+    });
 });

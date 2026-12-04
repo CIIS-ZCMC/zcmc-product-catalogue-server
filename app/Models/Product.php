@@ -33,6 +33,7 @@ class Product extends Model
         'unit_price',
         'other_specs',
         'tech_specs_pdf_path',
+        'image_path',
     ];
 
     protected $casts = [
@@ -129,6 +130,7 @@ class Product extends Model
     protected $appends = [
         'internal_category_code',
         'tech_specs_pdf_url',
+        'image_url',
         'category_group',
         'category',
         'subcategory',
@@ -150,6 +152,22 @@ class Product extends Model
         }
 
         return Storage::disk(config('filesystems.default', 's3'))->url($this->tech_specs_pdf_path);
+    }
+
+    /**
+     * Publicly accessible URL for uploaded product photo.
+     */
+    public function getImageUrlAttribute(): ?string
+    {
+        if (! $this->image_path) {
+            return null;
+        }
+
+        if (str_starts_with($this->image_path, 'http://') || str_starts_with($this->image_path, 'https://')) {
+            return $this->image_path;
+        }
+
+        return Storage::disk(config('filesystems.default', 's3'))->url($this->image_path);
     }
 
     /**
