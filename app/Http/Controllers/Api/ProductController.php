@@ -270,27 +270,13 @@ class ProductController extends Controller
             'file' => 'required|file|mimes:pdf|max:20480',
         ]);
 
-        $file = $request->file('file');
-        $originalName = $file->getClientOriginalName();
-        $disk = config('filesystems.default', 's3');
-        $path = $file->store('tech_specs', $disk);
-
-        ActivityLog::record(
+        return $this->handleFileUpload(
+            $request,
+            'tech_specs',
             'PDF_UPLOADED',
-            "Uploaded technical specification PDF: {$originalName}",
-            'Product',
-            null,
-            $originalName,
-            null,
-            ['original_filename' => $originalName, 'file_path' => $path]
+            'Uploaded technical specification PDF',
+            'Technical specifications PDF uploaded successfully.'
         );
-
-        return response()->json([
-            'message' => 'Technical specifications PDF uploaded successfully.',
-            'file_path' => $path,
-            'file_url' => Storage::disk($disk)->url($path),
-            'original_filename' => $originalName,
-        ]);
     }
 
     /**
@@ -302,14 +288,65 @@ class ProductController extends Controller
             'file' => 'required|image|mimes:jpeg,jpg,png,webp,gif|max:10240',
         ]);
 
+        return $this->handleFileUpload(
+            $request,
+            'product_images',
+            'IMAGE_UPLOADED',
+            'Uploaded product photo',
+            'Product photo uploaded successfully.'
+        );
+    }
+
+    /**
+     * Serve an uploaded product file (image or technical specification PDF) from the configured disk.
+     */
+    public function serveFile(string $path): StreamedResponse
+    {
+        $normalized = ltrim($path, '/');
+
+        if (
+            str_contains($normalized, '..')
+            || str_contains($normalized, "\0")
+            || (! str_starts_with($normalized, 'tech_specs/') && ! str_starts_with($normalized, 'product_images/'))
+        ) {
+            abort(404);
+        }
+
+        $disk = config('filesystems.default', 's3');
+
+        if (! Storage::disk($disk)->exists($normalized)) {
+            abort(404);
+        }
+
+        return Storage::disk($disk)->response($normalized, basename($normalized), [
+            'Cache-Control' => 'public, max-age=86400',
+        ]);
+    }
+
+    /**
+     * Store a validated upload on the configured disk, log it, and return the public API URL.
+     */
+    private function handleFileUpload(
+        Request $request,
+        string $directory,
+        string $activityAction,
+        string $activityPrefix,
+        string $successMessage
+    ): JsonResponse {
         $file = $request->file('file');
         $originalName = $file->getClientOriginalName();
         $disk = config('filesystems.default', 's3');
-        $path = $file->store('product_images', $disk);
+        $path = $file->store($directory, $disk);
+
+        if (! is_string($path) || $path === '') {
+            return response()->json([
+                'message' => 'Failed to store uploaded file on the configured storage disk.',
+            ], 500);
+        }
 
         ActivityLog::record(
-            'IMAGE_UPLOADED',
-            "Uploaded product photo: {$originalName}",
+            $activityAction,
+            "{$activityPrefix}: {$originalName}",
             'Product',
             null,
             $originalName,
@@ -318,9 +355,9 @@ class ProductController extends Controller
         );
 
         return response()->json([
-            'message' => 'Product photo uploaded successfully.',
+            'message' => $successMessage,
             'file_path' => $path,
-            'file_url' => Storage::disk($disk)->url($path),
+            'file_url' => Product::resolveStorageUrl($path),
             'original_filename' => $originalName,
         ]);
     }

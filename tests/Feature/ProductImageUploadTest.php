@@ -64,7 +64,9 @@ class ProductImageUploadTest extends TestCase
         $path = $response->json('file_path');
         $this->assertStringStartsWith('product_images/', $path);
         Storage::disk('s3')->assertExists($path);
-        $this->assertSame(Storage::disk('s3')->url($path), $response->json('file_url'));
+        $this->assertSame(url('/api/files/'.$path), $response->json('file_url'));
+
+        $this->get('/api/files/'.$path)->assertOk();
 
         $log = ActivityLog::where('action', 'IMAGE_UPLOADED')->latest('id')->first();
         $this->assertNotNull($log);
@@ -100,7 +102,7 @@ class ProductImageUploadTest extends TestCase
             'image_path' => 'product_images/initial.jpg',
         ]);
 
-        $expectedUrl = Storage::disk(config('filesystems.default', 's3'))->url('product_images/initial.jpg');
+        $expectedUrl = url('/api/files/product_images/initial.jpg');
 
         $createRes->assertCreated()
             ->assertJsonPath('product.image_path', 'product_images/initial.jpg')
@@ -144,5 +146,21 @@ class ProductImageUploadTest extends TestCase
             ->assertJsonPath('product.image_url', null);
 
         $this->assertSame(1, Product::whereKey($productId)->whereNull('image_path')->count());
+    }
+
+    public function test_serve_file_works_on_local_disk_and_blocks_disallowed_paths(): void
+    {
+        config(['filesystems.default' => 'local']);
+        Storage::fake('local');
+
+        $file = UploadedFile::fake()->image('local-photo.png', 200, 200);
+        $uploadRes = $this->postJson('/api/products/upload-image', ['file' => $file])->assertOk();
+        $path = $uploadRes->json('file_path');
+
+        $this->get('/api/files/'.$path)->assertOk();
+
+        Storage::disk('local')->put('secrets/private.txt', 'secret');
+        $this->get('/api/files/secrets/private.txt')->assertNotFound();
+        $this->get('/api/files/tech_specs/../secrets/private.txt')->assertNotFound();
     }
 }

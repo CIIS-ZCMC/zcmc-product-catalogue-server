@@ -6,7 +6,6 @@ use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
-use Illuminate\Support\Facades\Storage;
 
 /**
  * @property Category|null $categoryRelation
@@ -139,19 +138,28 @@ class Product extends Model
     ];
 
     /**
+     * Resolve a stored file path (relative disk key or full URL) into a publicly accessible URL
+     * served through the API so private S3 buckets and local disks work for cross-origin clients.
+     */
+    public static function resolveStorageUrl(?string $path): ?string
+    {
+        if (! $path) {
+            return null;
+        }
+
+        if (str_starts_with($path, 'http://') || str_starts_with($path, 'https://')) {
+            return $path;
+        }
+
+        return url('/api/files/'.ltrim($path, '/'));
+    }
+
+    /**
      * Publicly accessible URL for uploaded technical specifications PDF.
      */
     public function getTechSpecsPdfUrlAttribute(): ?string
     {
-        if (! $this->tech_specs_pdf_path) {
-            return null;
-        }
-
-        if (str_starts_with($this->tech_specs_pdf_path, 'http://') || str_starts_with($this->tech_specs_pdf_path, 'https://')) {
-            return $this->tech_specs_pdf_path;
-        }
-
-        return Storage::disk(config('filesystems.default', 's3'))->url($this->tech_specs_pdf_path);
+        return self::resolveStorageUrl($this->tech_specs_pdf_path);
     }
 
     /**
@@ -159,15 +167,7 @@ class Product extends Model
      */
     public function getImageUrlAttribute(): ?string
     {
-        if (! $this->image_path) {
-            return null;
-        }
-
-        if (str_starts_with($this->image_path, 'http://') || str_starts_with($this->image_path, 'https://')) {
-            return $this->image_path;
-        }
-
-        return Storage::disk(config('filesystems.default', 's3'))->url($this->image_path);
+        return self::resolveStorageUrl($this->image_path);
     }
 
     /**

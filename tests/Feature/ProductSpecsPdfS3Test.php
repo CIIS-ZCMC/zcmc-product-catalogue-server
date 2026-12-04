@@ -36,9 +36,12 @@ class ProductSpecsPdfS3Test extends TestCase
         $this->assertStringStartsWith('tech_specs/', $filePath);
 
         Storage::disk('s3')->assertExists($filePath);
-        $this->assertSame(Storage::disk('s3')->url($filePath), $response->json('file_url'));
+        $expectedUrl = url('/api/files/'.$filePath);
+        $this->assertSame($expectedUrl, $response->json('file_url'));
 
         $product = new Product(['tech_specs_pdf_path' => $filePath]);
-        $this->assertSame(Storage::disk('s3')->url($filePath), $product->tech_specs_pdf_url);
+        $this->assertSame($expectedUrl, $product->tech_specs_pdf_url);
+
+        $this->get('/api/files/'.$filePath)->assertOk();
     }
 }
